@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Package Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #e8e4dc;
+    --surface: #f2efe8;
+    --surface2: #ffffff;
+    --border: #ccc8bf;
+    --border2: #b8b4aa;
+    --text: #1a1917;
+    --text3: #8a8780;
+    --accent: #2a5c8a;
+    --accent2: #1a3d5c;
+    --btn-bg: #f5f2eb;
+    --btn-hover: #e8e4dc;
+    --btn-border: #c0bdb5;
+    --frame-empty: #dedad2;
+    --error-bg: #fef3f0;
+    --error-text: #8a3a20;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+    --radius: 7px;
+    --radius-sm: 4px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Single-row header: title + controls side by side ── */
+  .header {
+    padding: 7px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--accent2);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .header h1 .icon {
+    width: 21px; height: 21px;
+    background: var(--accent);
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .header h1 .icon svg { fill: white; }
+
+  .header-sep {
+    width: 1px; height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .tracking-input {
+    width: 26%;
+    min-width: 150px;
+    height: 30px;
+    padding: 0 9px;
+    background: var(--surface2);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius-sm);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    user-select: text;
+  }
+  .tracking-input::placeholder { color: var(--text3); font-family: 'DM Sans', sans-serif; font-size: 12px; }
+  .tracking-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42,92,138,0.1); }
+
+  .btn-group { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
+
+  .btn {
+    height: 30px;
+    padding: 0 10px;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    gap: 4px;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s, opacity 0.15s;
+    white-space: nowrap;
+    min-width: 30px;
+  }
+  .btn:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--border2); }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent2);
+    color: white;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .btn.primary:hover:not(:disabled) { background: var(--accent2); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+  .btn.icon-btn { padding: 0; width: 30px; font-size: 12px; }
+
+  .btn-divider { width: 1px; height: 18px; background: var(--border); margin: 0 1px; flex-shrink: 0; }
+
+  /* ── Frames ── */
+  .frames-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 7px;
+    min-height: 0;
+  }
+
+  .frames-row { display: flex; overflow: hidden; min-height: 0; }
+
+  .frame-cell {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column;
+    padding: 4px;
+  }
+
+  .frame-wrapper {
+    flex: 1;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--frame-empty);
+    border: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: relative;
+    box-shadow: var(--shadow);
+  }
+
+  .frame-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; color: var(--text3);
+    padding: 4px 8px;
+    background: rgba(0,0,0,0.04);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; text-transform: uppercase; flex-shrink: 0;
+  }
+  .frame-label .site-name { flex: 1; }
+  .frame-label .open-link { color: var(--accent); text-decoration: none; font-size: 10px; }
+
+  .frame-content { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+
+  .frame-empty-state {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 5px; color: var(--text3); pointer-events: none;
+  }
+  .frame-empty-state .empty-icon { width: 22px; height: 22px; opacity: 0.3; }
+  .frame-empty-state p { font-size: 11px; opacity: 0.55; }
+
+  .frame-iframe {
+    width: 133.33%; height: 133.33%; border: none;
+    transform: scale(0.75); transform-origin: top left; display: none;
+  }
+
+  .frame-error {
+    display: none; position: absolute; inset: 0;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: var(--error-bg); gap: 7px; padding: 12px;
+  }
+  .frame-error .err-icon { font-size: 17px; color: var(--error-text); }
+  .frame-error p { font-size: 11px; color: var(--error-text); text-align: center; line-height: 1.5; }
+  .frame-error a {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 11px; background: var(--accent); color: white;
+    border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; text-decoration: none;
+  }
+  .frame-error a:hover { background: var(--accent2); }
+
+  .frame-loading {
+    display: none; position: absolute; inset: 0;
+    align-items: center; justify-content: center;
+    background: var(--frame-empty);
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .frame-row-divider {
+    height: 6px; display: flex; align-items: center;
+    justify-content: center; cursor: ns-resize; flex-shrink: 0;
+  }
+  .frame-row-divider::after {
+    content: ''; display: block;
+    width: 32px; height: 3px;
+    background: var(--border); border-radius: 2px;
+  }
+  .frame-row-divider:hover::after { background: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>
+    <span class="icon">
+      <svg width="12" height="12" viewBox="0 0 16 16"><path d="M8 0L1 4v8l7 4 7-4V4L8 0zm0 1.5L13.5 4.5 8 7.5 2.5 4.5 8 1.5zm-6 4.08L7.25 8.5v5.9L2 11.5V5.58zm6.75 8.82V8.5L14 5.58V11.5l-5.25 2.9z"/></svg>
+    </span>
+    Smart Package Tracker
+  </h1>
+  <div class="header-sep"></div>
+  <div class="controls">
+    <input type="text" class="tracking-input" id="trackingInput" placeholder="Enter tracking number…" autocomplete="off" spellcheck="false" />
+    <div class="btn-group">
+      <button class="btn primary" id="btnTrack" disabled>
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 1a5.5 5.5 0 1 0 3.898 9.398l3.602 3.602 1.06-1.06-3.601-3.602A5.5 5.5 0 0 0 6.5 1zm0 1.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+        Track
+      </button>
+      <button class="btn" id="btnPaste">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M10 1.5H9V1a1 1 0 0 0-2 0v.5H6A1.5 1.5 0 0 0 4.5 3v.5h7V3A1.5 1.5 0 0 0 10 1.5zM3 4.5V13a1.5 1.5 0 0 0 1.5 1.5h7A1.5 1.5 0 0 0 13 13V4.5H3z"/></svg>
+        Paste
+      </button>
+      <button class="btn" id="btnClear">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M2.5 1a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1H3v9a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4h.5a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1H2.5zm3 4a.5.5 0 0 1 1 0v7a.5.5 0 0 1-1 0V5zm2.5 0a.5.5 0 0 1 1 0v7a.5.5 0 0 1-1 0V5zm2.5 0a.5.5 0 0 1 1 0v7a.5.5 0 0 1-1 0V5z"/></svg>
+        Clear
+      </button>
+      <div class="btn-divider"></div>
+      <button class="btn icon-btn" id="btnLeft"  title="Shift split left">◀</button>
+      <button class="btn icon-btn" id="btnRight" title="Shift split right">▶</button>
+      <button class="btn icon-btn" id="btnUp"    title="Shrink top frames">▲</button>
+      <button class="btn icon-btn" id="btnDown"  title="Expand top frames">▼</button>
+      <div class="btn-divider"></div>
+      <button class="btn" id="btnMore" title="Open Track24 &amp; ParcelsApp in new tabs">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/><path d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/></svg>
+        More
+      </button>
+      <button class="btn" id="btnOpen" title="Open all 4 sites in new tabs">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a1.5 1.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"/><path d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"/></svg>
+        Open all
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="frames-area">
+
+  <div class="frames-row" id="rowTop">
+    <div class="frame-cell" id="cell0">
+      <div class="frame-wrapper">
+        <div class="frame-label"><span class="site-name">Cainiao Global</span><a class="open-link" id="link0" href="#" target="_blank">↗ open</a></div>
+        <div class="frame-content">
+          <div class="frame-empty-state" id="empty0"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><p>Waiting for tracking number</p></div>
+          <div class="frame-loading" id="loading0"><div class="spinner"></div></div>
+          <iframe class="frame-iframe" id="iframe0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <div class="frame-error" id="error0"><div class="err-icon">⚠</div><p>Cainiao cannot be embedded.<br>Click below to open in a new tab.</p><a id="errlink0" href="#" target="_blank">Open Cainiao ↗</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="frame-cell" id="cell1">
+      <div class="frame-wrapper">
+        <div class="frame-label"><span class="site-name">17track</span><a class="open-link" id="link1" href="#" target="_blank">↗ open</a></div>
+        <div class="frame-content">
+          <div class="frame-empty-state" id="empty1"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><p>Waiting for tracking number</p></div>
+          <div class="frame-loading" id="loading1"><div class="spinner"></div></div>
+          <iframe class="frame-iframe" id="iframe1" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <div class="frame-error" id="error1"><div class="err-icon">⚠</div><p>17track cannot be embedded.<br>Click below to open in a new tab.</p><a id="errlink1" href="#" target="_blank">Open 17track ↗</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame-row-divider"></div>
+
+  <div class="frames-row" id="rowBottom">
+    <div class="frame-cell" id="cell2">
+      <div class="frame-wrapper">
+        <div class="frame-label"><span class="site-name">Track24</span><a class="open-link" id="link2" href="#" target="_blank">↗ open</a></div>
+        <div class="frame-content">
+          <div class="frame-empty-state" id="empty2"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><p>Waiting for tracking number</p></div>
+          <div class="frame-loading" id="loading2"><div class="spinner"></div></div>
+          <iframe class="frame-iframe" id="iframe2" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <div class="frame-error" id="error2"><div class="err-icon">⚠</div><p>Track24 cannot be embedded.<br>Click below to open in a new tab.</p><a id="errlink2" href="#" target="_blank">Open Track24 ↗</a></div>
+        </div>
+      </div>
+    </div>
+    <div class="frame-cell" id="cell3">
+      <div class="frame-wrapper">
+        <div class="frame-label"><span class="site-name">ParcelsApp</span><a class="open-link" id="link3" href="#" target="_blank">↗ open</a></div>
+        <div class="frame-content">
+          <div class="frame-empty-state" id="empty3"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><p>Waiting for tracking number</p></div>
+          <div class="frame-loading" id="loading3"><div class="spinner"></div></div>
+          <iframe class="frame-iframe" id="iframe3" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          <div class="frame-error" id="error3"><div class="err-icon">⚠</div><p>ParcelsApp cannot be embedded.<br>Click below to open in a new tab.</p><a id="errlink3" href="#" target="_blank">Open ParcelsApp ↗</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const URLS = [
+    id => `https://global.cainiao.com/detail.htm?mailNoList=${id}`,
+    id => `https://t.17track.net/en#nums=${id}`,
+    id => `https://track24.net/?code=${id}`,
+    id => `https://parcelsapp.com/en/tracking/${id}`
+  ];
+
+  const input    = document.getElementById('trackingInput');
+  const btnTrack = document.getElementById('btnTrack');
+  const btnPaste = document.getElementById('btnPaste');
+  const btnClear = document.getElementById('btnClear');
+  const btnMore  = document.getElementById('btnMore');
+  const btnOpen  = document.getElementById('btnOpen');
+  const rowTop   = document.getElementById('rowTop');
+  const rowBottom= document.getElementById('rowBottom');
+
+  let hSplit = 95;
+  let vSplit = 50;
+  let currentId = '';
+  let loadTimers = [null,null,null,null];
+
+  function updateButtons() {
+    btnTrack.disabled = input.value.trim().length === 0;
+  }
+
+  function applySplit() {
+    rowTop.style.flex    = `${hSplit}`;
+    rowBottom.style.flex = `${100 - hSplit}`;
+    [0,1,2,3].forEach(i => {
+      document.getElementById(`cell${i}`).style.flex = (i % 2 === 0) ? `${vSplit}` : `${100 - vSplit}`;
+    });
+  }
+
+  document.getElementById('btnUp').addEventListener('click',    () => { hSplit = Math.max(5,  hSplit - 5); applySplit(); });
+  document.getElementById('btnDown').addEventListener('click',  () => { hSplit = Math.min(95, hSplit + 5); applySplit(); });
+  document.getElementById('btnLeft').addEventListener('click',  () => { vSplit = Math.max(5,  vSplit - 5); applySplit(); });
+  document.getElementById('btnRight').addEventListener('click', () => { vSplit = Math.min(95, vSplit + 5); applySplit(); });
+
+  /* Typing updates button state only */
+  input.addEventListener('input', updateButtons);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') track(); });
+
+  /* Native paste (Ctrl+V / right-click Paste) into the box → auto-track */
+  input.addEventListener('paste', () => {
+    setTimeout(() => {
+      input.value = input.value.trim();
+      updateButtons();
+      if (input.value.length > 0) track();
+    }, 0);
+  });
+
+  function showState(idx, state) {
+    document.getElementById(`empty${idx}`).style.display   = state === 'empty'   ? 'flex'  : 'none';
+    document.getElementById(`loading${idx}`).style.display = state === 'loading' ? 'flex'  : 'none';
+    document.getElementById(`iframe${idx}`).style.display  = state === 'loaded'  ? 'block' : 'none';
+    document.getElementById(`error${idx}`).style.display   = state === 'error'   ? 'flex'  : 'none';
+  }
+
+  function loadFrame(idx, id) {
+    const url     = URLS[idx](id);
+    const iframe  = document.getElementById(`iframe${idx}`);
+    const link    = document.getElementById(`link${idx}`);
+    const errlink = document.getElementById(`errlink${idx}`);
+    link.href = url; errlink.href = url;
+    showState(idx, 'loading');
+    if (loadTimers[idx]) clearTimeout(loadTimers[idx]);
+    iframe.onload = () => {
+      clearTimeout(loadTimers[idx]);
+      try {
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        if (!doc || doc.URL === 'about:blank') { showState(idx, 'error'); return; }
+      } catch(e) { /* cross-origin but loaded — treat as success */ }
+      showState(idx, 'loaded');
+    };
+    iframe.onerror = () => { clearTimeout(loadTimers[idx]); showState(idx, 'error'); };
+    iframe.src = url;
+    loadTimers[idx] = setTimeout(() => {
+      if (iframe.style.display !== 'block') showState(idx, 'error');
+    }, 12000);
+  }
+
+  function openSpecialTabs(id) {
+    const u = id.toUpperCase();
+    if (u.startsWith('XLT')) {
+      window.open(`https://public.exelot.com/tracking/${id}`, '_blank');
+    }
+    if (u.startsWith('GWD')) {
+      window.open(`https://gaashwd.com/?TrackingNumber=${id}`, '_blank');
+    }
+    if (u.startsWith('A')) {
+      const w = window.open('https://chitadelivery.co.il/en/shipment-tracking/', '_blank');
+      if (w) {
+        setTimeout(() => {
+          try { w.location.href = `https://chitadelivery.co.il/en/shipment-tracking/#ship_num=${encodeURIComponent(id)}&phone_num=0546722509`; } catch(e) {}
+        }, 500);
+      }
+      showChitaToast(id);
+    }
+  }
+
+  function showChitaToast(id) {
+    let t = document.getElementById('chitaToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'chitaToast';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a3d5c;color:white;font-family:"DM Sans",sans-serif;font-size:12px;padding:9px 16px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.22);z-index:9999;display:flex;align-items:center;gap:10px;max-width:480px;';
+      document.body.appendChild(t);
+    }
+    t.innerHTML = `<span style="font-size:14px">🚚</span><span>Chita tab opened — enter <strong style="font-family:monospace">${id}</strong> in Ship No. and <strong style="font-family:monospace">0546722509</strong> in Phone, then click Search.</span><button onclick="document.getElementById('chitaToast').remove()" style="background:none;border:none;color:rgba(255,255,255,0.7);cursor:pointer;font-size:16px;line-height:1;padding:0 0 0 6px">×</button>`;
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { if (t.parentNode) t.remove(); }, 9000);
+  }
+
+  function track() {
+    const id = input.value.trim();
+    if (!id) return;
+    input.value = id;          /* reflect trim back into the box */
+    currentId = id;
+    updateButtons();
+    openSpecialTabs(id);
+    for (let i = 0; i < 4; i++) loadFrame(i, id);
+  }
+
+  btnTrack.addEventListener('click', track);
+
+  btnPaste.addEventListener('click', async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        input.value = text.trim();
+        updateButtons();
+        track();
+      }
+    } catch(e) {
+      /* Fallback for browsers that block clipboard API */
+      input.focus();
+      document.execCommand('paste');
+      setTimeout(() => {
+        input.value = input.value.trim();
+        updateButtons();
+        if (input.value) track();
+      }, 0);
+    }
+  });
+
+  btnClear.addEventListener('click', () => {
+    input.value = '';
+    currentId = '';
+    updateButtons();
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`iframe${i}`).src = 'about:blank';
+      document.getElementById(`link${i}`).href = '#';
+      showState(i, 'empty');
+      if (loadTimers[i]) clearTimeout(loadTimers[i]);
+    }
+  });
+
+  /* More → opens only Track24 (idx 2) and ParcelsApp (idx 3) */
+  btnMore.addEventListener('click', () => {
+    if (!currentId) return;
+    [2, 3].forEach((idx, i) => {
+      setTimeout(() => { window.open(URLS[idx](currentId), '_blank'); }, i * 150);
+    });
+  });
+
+  /* Open all → all 4 sites */
+  btnOpen.addEventListener('click', () => {
+    if (!currentId) return;
+    URLS.forEach((fn, i) => {
+      setTimeout(() => { window.open(fn(currentId), '_blank'); }, i * 150);
+    });
+  });
+
+  applySplit();
+  updateButtons();
+</script>
+</body>
+</html>
